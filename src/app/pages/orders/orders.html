@@ -1,0 +1,162 @@
+@if (view() === 'checkout') {
+  <a routerLink="/sacola">‹ Sacola</a>
+  <h1>Finalizar pedido</h1>
+  <p>Confira os dados antes de continuar.</p>
+  @if (!store.cliente()) {
+    <a class="button" routerLink="/conta">Selecionar cliente</a>
+  } @else {
+    <div class="card">
+      <strong>{{ store.cliente()?.nome }}</strong>
+      @if (store.selectedAddress(); as a) {
+        <p>{{ a.logradouro }}, {{ a.numero }} · {{ a.bairro }}</p>
+      }
+      <a routerLink="/enderecos">Escolher endereço</a>
+    </div>
+    @if (store.live()) {
+      <div class="notice">
+        O serviço Pedidos calcula o valor e solicita a cobrança ao serviço Pagamentos. O contrato
+        atual ainda não recebe endereço, frete ou forma de pagamento.
+      </div>
+      @if (store.pending(); as pending) {
+        <div class="notice">
+          Há uma tentativa pendente. O reenvio reutiliza o pedido {{ pending.key }} e seus itens
+          originais.
+        </div>
+      }
+    } @else {
+      <h2>Forma de pagamento</h2>
+      <label class="card"
+        ><input type="radio" name="method" value="Pix" [(ngModel)]="method" /> Pix</label
+      ><label class="card"
+        ><input type="radio" name="method" value="Cartão" [(ngModel)]="method" /> Cartão de
+        crédito</label
+      >
+      <p class="notice">
+        Simulação de {{ method }}. Use os controles do pedido para testar aprovação, recusa e
+        estorno.
+      </p>
+      <div class="card row">
+        <strong>Total dos produtos</strong
+        ><b class="price">{{ store.subtotal() | currency: 'BRL' }}</b>
+      </div>
+    }
+    <button
+      class="primary bottom"
+      [disabled]="store.busy() || (!store.cart().length && !store.pending())"
+      (click)="checkout()"
+    >
+      {{
+        store.busy()
+          ? 'Enviando…'
+          : store.pending() && store.live()
+            ? 'Reenviar mesma tentativa'
+            : 'Criar pedido'
+      }}
+    </button>
+  }
+}
+@if (view() === 'orders') {
+  <div class="row">
+    <h1>Seus pedidos</h1>
+    <button class="text" [disabled]="store.busy()" (click)="store.run(store.refresh.bind(store))">
+      Atualizar
+    </button>
+  </div>
+  @if (!store.cliente()) {
+    <a routerLink="/conta">Selecione um cliente para consultar os pedidos.</a>
+  }
+  @for (p of store.pedidos(); track p.id) {
+    <a class="card" [routerLink]="['/pedidos', p.id]"
+      ><div class="row">
+        <strong>Pedido {{ p.id.slice(0, 8) }}</strong
+        ><b>{{ p.total | currency: 'BRL' }}</b>
+      </div>
+      <span class="badge">{{ statuses[p.status] }}</span></a
+    >
+  } @empty {
+    <div class="empty">Seus pedidos aparecerão aqui.</div>
+    <a routerLink="/">Explorar cardápio</a>
+  }
+}
+@if (view() === 'order') {
+  <a routerLink="/pedidos">‹ Pedidos</a>
+  @if (order(); as p) {
+    <span
+      class="badge"
+      [class.success]="p.status === 'PAGO'"
+      [class.warning]="p.status === 'AGUARDANDO_PAGAMENTO'"
+      >{{ statuses[p.status] }}</span
+    >
+    <h1>Pedido {{ p.id.slice(0, 8) }}</h1>
+    <p class="identifier">{{ p.id }}</p>
+    <div class="card">
+      @for (i of p.itens; track i.produtoId) {
+        <div class="row">
+          <span>{{ i.quantidade }} × Produto #{{ i.produtoId }}</span
+          ><strong>{{ i.precoUnitario * i.quantidade | currency: 'BRL' }}</strong>
+        </div>
+      }
+      <hr />
+      <div class="row">
+        <strong>Total</strong><b class="price">{{ p.total | currency: 'BRL' }}</b>
+      </div>
+    </div>
+    @if (p.status === 'AGUARDANDO_PAGAMENTO') {
+      <p class="notice">
+        Aguardando o retorno do pagamento. Consulte o status deste pedido antes de iniciar outra
+        cobrança.
+      </p>
+    }
+    @if (p.status === 'AGUARDANDO_ESTORNO') {
+      <p class="notice">
+        Solicitação de estorno recebida. O status será atualizado após o retorno de Pagamentos.
+      </p>
+    }
+    <button
+      class="secondary"
+      [disabled]="store.busy()"
+      (click)="store.run(store.refresh.bind(store))"
+    >
+      Consultar status
+    </button>
+    @if (p.status === 'PAGO' || p.status === 'ESTORNO_FALHOU') {
+      @if (!confirmRefund) {
+        <button class="secondary danger-text" (click)="confirmRefund = true">
+          Solicitar reembolso
+        </button>
+      } @else {
+        <section class="card" role="region" aria-label="Confirmar reembolso">
+          <h2>Reembolsar este pedido?</h2>
+          <p>
+            O valor integral de {{ p.total | currency: 'BRL' }} será solicitado ao serviço
+            Pagamentos.
+          </p>
+          <button class="primary" [disabled]="store.busy()" (click)="refund()">
+            Confirmar reembolso</button
+          ><button class="secondary" [disabled]="store.busy()" (click)="confirmRefund = false">
+            Manter pedido
+          </button>
+        </section>
+      }
+    }
+    @if (!store.live()) {
+      <div class="card">
+        <span class="eyebrow">Controles da demonstração</span>
+        @if (p.status === 'AGUARDANDO_PAGAMENTO') {
+          <button class="secondary" (click)="store.demoStatus(p.id, 'PAGO')">
+            Simular aprovação</button
+          ><button class="secondary" (click)="store.demoStatus(p.id, 'PAGAMENTO_FALHOU')">
+            Simular recusa
+          </button>
+        }
+        @if (p.status === 'AGUARDANDO_ESTORNO') {
+          <button class="secondary" (click)="store.demoStatus(p.id, 'ESTORNADO')">
+            Simular estorno concluído
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    <p class="empty">Pedido indisponível. Selecione o cliente correspondente e atualize a lista.</p>
+  }
+}

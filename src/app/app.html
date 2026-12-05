@@ -1,0 +1,44 @@
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<header class="topbar">
+  <a class="brand" routerLink="/">tadeu foods.</a>
+  <nav aria-label="Navegação geral">
+    <a routerLink="/">App do cliente</a><a routerLink="/gestao">Gestão</a
+    ><a routerLink="/conexao">{{ store.live() ? 'Backend conectado' : 'Demonstração' }}</a>
+  </nav>
+</header>
+<div class="mode-banner">
+  {{
+    store.live()
+      ? 'Conectado ao serviço principal · Operações reais'
+      : 'Demonstração interativa · Dados de exemplo em memória'
+  }}
+</div>
+<main id="main" [class.desktop]="admin()" class="app-shell">
+  @if (!admin()) {
+    <div class="mobile-brand row">
+      <a class="brand" routerLink="/">tadeu foods.</a
+      ><a routerLink="/sacola">Sacola ({{ store.count() }})</a>
+    </div>
+  }
+  @if (store.error()) {
+    <div class="error" role="alert">
+      {{ store.error()
+      }}<button class="text" (click)="store.error.set('')" aria-label="Fechar erro">Fechar</button>
+    </div>
+  }
+  @if (store.notice()) {
+    <div class="notice" role="status">{{ store.notice() }}</div>
+  }
+  <router-outlet />
+  @if (!admin()) {
+    <nav class="bottom-nav" aria-label="Navegação do cliente">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+        >Início</a
+      ><a routerLink="/pedidos" routerLinkActive="active">Pedidos</a
+      ><a routerLink="/conta" routerLinkActive="active">Conta</a>
+    </nav>
+  }
+</main>
+<footer class="site-footer">
+  Feito para matar a fome. <a routerLink="/gestao">Área dos restaurantes →</a>
+</footer>
