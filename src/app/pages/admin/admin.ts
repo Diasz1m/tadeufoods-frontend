@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Store } from '../../core/store';
 import { Produto, Restaurante, STATUS } from '../../core/models';
+
 @Component({
   selector: 'app-admin',
   imports: [CurrencyPipe, FormsModule, RouterLink],
@@ -15,46 +16,39 @@ export class Admin {
   tab = 'Pedidos';
   restaurant: Restaurante | null = null;
   product: Produto | null = null;
-  editRestaurant(r?: Restaurante) {
-    this.restaurant = r
-      ? { ...r }
-      : {
-          id: Date.now(),
-          nome: '',
-          categoria: 'Burgers',
-          bairro: '',
-          entrega: 0,
-          prazo: '',
-          ativo: true,
-          cnpj: '',
-          endereco: '',
-          telefone: '',
-          horario: '',
-        };
+  lojaNome(id: number) {
+    return this.store.restaurantes().find((loja) => loja.id === id)?.nome ?? `Loja ${id}`;
   }
-  saveRestaurant() {
-    if (!this.restaurant || this.store.live()) return;
-    const r = { ...this.restaurant };
-    this.store.restaurantes.update((list) => [...list.filter((i) => i.id !== r.id), r]);
-    this.restaurant = null;
+  editRestaurant(r?: Restaurante) {
+    this.restaurant = r ? { ...r } : { id: 0, nome: '', descricao: '', telefone: '', ativo: true };
+  }
+  async saveRestaurant() {
+    if (!this.restaurant) return;
+    const { id, ...data } = this.restaurant;
+    await this.store.run(async () => {
+      await this.store.saveLoja(data, id || undefined);
+      this.restaurant = null;
+    });
   }
   editProduct(p?: Produto) {
     this.product = p
       ? { ...p }
       : {
-          id: Date.now(),
-          restauranteId: 1,
+          id: 0,
+          lojaId: this.store.restaurantes()[0]?.id ?? 0,
           nome: '',
           descricao: '',
           preco: 0,
-          categoria: 'Smash burgers',
-          disponivel: true,
+          estoqueDisponivel: 0,
+          ativo: true,
         };
   }
-  saveProduct() {
-    if (!this.product || this.store.live()) return;
-    const p = { ...this.product };
-    this.store.produtos.update((list) => [...list.filter((i) => i.id !== p.id), p]);
-    this.product = null;
+  async saveProduct() {
+    if (!this.product) return;
+    const { id, lojaId, ...data } = this.product;
+    await this.store.run(async () => {
+      await this.store.saveProduto(lojaId, data, id || undefined);
+      this.product = null;
+    });
   }
 }

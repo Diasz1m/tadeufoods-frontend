@@ -1,18 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Api } from './api';
+import { ApiClient } from './services/api-client.service';
+import { CustomersService } from './services/customers.service';
 import { Store } from './store';
 import { Pedido } from './models';
 describe('Backend integration', () => {
-  let api: Api;
+  let api: ApiClient;
+  let customers: CustomersService;
   let http: HttpTestingController;
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    api = TestBed.inject(Api);
+    api = TestBed.inject(ApiClient);
+    customers = TestBed.inject(CustomersService);
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
@@ -22,7 +25,7 @@ describe('Backend integration', () => {
     expect(session.request.headers.get('Authorization')).toBe('Basic ' + btoa('operador:senha'));
     session.flush({ token: 'csrf-test', headerName: 'X-CSRF-TOKEN' });
     await connecting;
-    const saving = api.salvarCliente({ nome: 'Cliente', cpf: '123' });
+    const saving = customers.salvarCliente({ nome: 'Cliente', cpf: '123' });
     const request = http.expectOne('/api/clientes');
     expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('csrf-test');
     expect(request.request.withCredentials).toBe(true);

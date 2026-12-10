@@ -22,38 +22,27 @@ export class Shop {
     this.store.produtos().find((p) => p.id === Number(this.params()?.get('id'))),
   );
   search = '';
-  category = 'Todos';
   quantity = 1;
-  productId = 0;
   readonly added = signal(false);
   restaurants() {
     return this.store
       .restaurantes()
       .filter(
         (r) =>
-          (this.category === 'Todos' || r.categoria === this.category) &&
-          r.nome.toLowerCase().includes(this.search.toLowerCase()),
+          `${r.nome} ${r.descricao}`.toLowerCase().includes(this.search.toLowerCase()),
       );
   }
   products() {
-    return this.store.produtos().filter((p) => p.restauranteId === this.restaurant()?.id);
+    return this.store.produtos().filter((p) => p.lojaId === this.restaurant()?.id);
   }
   productName(id: number) {
-    return this.store.live()
-      ? `Produto #${id}`
-      : (this.store.produtos().find((p) => p.id === id)?.nome ?? `Produto #${id}`);
+    return this.store.produtos().find((p) => p.id === id)?.nome ?? `Produto #${id}`;
   }
   add() {
     const p = this.product();
-    if (p?.disponivel && !this.store.live()) {
+    if (p?.ativo && p.estoqueDisponivel > 0) {
       this.store.add(p.id, this.quantity);
       this.router.navigateByUrl('/sacola');
-    }
-  }
-  addId() {
-    if (Number.isSafeInteger(this.productId) && this.productId > 0) {
-      this.store.add(this.productId);
-      this.productId = 0;
     }
   }
   proceed() {

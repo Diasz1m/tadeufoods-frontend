@@ -1,6 +1,10 @@
 @if (view === 'account') {
   <h1>{{ store.cliente() ? 'Sua conta' : 'Crie sua conta' }}</h1>
-  <p>Cadastre os dados para identificar seus pedidos.</p>
+  @if (!store.live()) {
+    <p class="notice">Conecte ao backend para consultar ou cadastrar clientes no banco.</p>
+    <a class="button" routerLink="/conexao">Conectar ao backend</a>
+  } @else {
+    <p>Selecione um cliente do banco ou cadastre um novo.</p>
   @if (store.live() && !store.cliente()) {
     <form class="card" (ngSubmit)="select()">
       <label
@@ -38,14 +42,14 @@
       {{ store.busy() ? 'Salvando…' : 'Salvar e continuar' }}
     </button>
   </form>
-  <a routerLink="/conexao">Conexão com o backend</a>
+  }
 }
 @if (view === 'addresses') {
   <h1>Onde entregar?</h1>
   <p>Escolha um endereço para continuar.</p>
   @if (!store.cliente()) {
-    <div class="empty">Cadastre ou selecione um cliente primeiro.</div>
-    <a class="button" routerLink="/conta">Ir para cadastro</a>
+    <div class="empty">Conecte ao backend e selecione um cliente primeiro.</div>
+    <a class="button" routerLink="/conexao">Conectar ao backend</a>
   } @else {
     @for (a of store.enderecos(); track a.id) {
       <button
@@ -154,12 +158,11 @@
 }
 @if (view === 'connection') {
   <h1>Conexão</h1>
-  <p>Escolha como explorar o Tadeu Foods.</p>
+  <p>Entre no serviço principal para carregar os dados reais do banco.</p>
   <div class="card">
-    <span class="badge">{{ store.live() ? 'Backend conectado' : 'Demonstração' }}</span>
+    <span class="badge">{{ store.live() ? 'Backend conectado' : 'Desconectado' }}</span>
     <p>
-      Na demonstração, os dados são exemplos em memória. As operações reais usam o serviço
-      principal.
+      Conecte ao serviço principal para carregar lojas, produtos, clientes e pedidos do banco.
     </p>
   </div>
   @if (!store.live()) {
@@ -183,8 +186,8 @@
     </form>
   } @else {
     <a class="button" routerLink="/conta">Selecionar cliente</a
-    ><button class="secondary" [disabled]="store.busy()" (click)="store.demo()">
-      Voltar à demonstração
+    ><button class="secondary" [disabled]="store.busy()" (click)="store.disconnectBackend()">
+      Desconectar
     </button>
   }
   <small

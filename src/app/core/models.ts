@@ -39,25 +39,19 @@ export interface PedidoInput {
 }
 export interface Produto {
   id: number;
-  restauranteId: number;
+  lojaId: number;
   nome: string;
   descricao: string;
-  categoria: string;
   preco: number;
-  disponivel: boolean;
+  estoqueDisponivel: number;
+  ativo: boolean;
 }
 export interface Restaurante {
   id: number;
   nome: string;
-  categoria: string;
-  bairro: string;
-  entrega: number;
-  prazo: string;
-  ativo: boolean;
-  cnpj: string;
-  endereco: string;
+  descricao: string;
   telefone: string;
-  horario: string;
+  ativo: boolean;
 }
 export const STATUS: Record<StatusPedido, string> = {
   AGUARDANDO_PAGAMENTO: 'Aguardando pagamento',

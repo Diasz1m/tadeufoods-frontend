@@ -3,14 +3,14 @@
   <a class="brand" routerLink="/">tadeu foods.</a>
   <nav aria-label="Navegação geral">
     <a routerLink="/">App do cliente</a><a routerLink="/gestao">Gestão</a
-    ><a routerLink="/conexao">{{ store.live() ? 'Backend conectado' : 'Demonstração' }}</a>
+    ><a routerLink="/conexao">{{ store.live() ? 'Backend conectado' : 'Conectar backend' }}</a>
   </nav>
 </header>
 <div class="mode-banner">
   {{
     store.live()
       ? 'Conectado ao serviço principal · Operações reais'
-      : 'Demonstração interativa · Dados de exemplo em memória'
+      : 'Backend desconectado · Conecte para carregar os dados do banco'
   }}
 </div>
 <main id="main" [class.desktop]="admin()" class="app-shell">

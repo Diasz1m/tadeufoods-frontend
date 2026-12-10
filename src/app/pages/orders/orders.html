@@ -139,23 +139,6 @@
         </section>
       }
     }
-    @if (!store.live()) {
-      <div class="card">
-        <span class="eyebrow">Controles da demonstração</span>
-        @if (p.status === 'AGUARDANDO_PAGAMENTO') {
-          <button class="secondary" (click)="store.demoStatus(p.id, 'PAGO')">
-            Simular aprovação</button
-          ><button class="secondary" (click)="store.demoStatus(p.id, 'PAGAMENTO_FALHOU')">
-            Simular recusa
-          </button>
-        }
-        @if (p.status === 'AGUARDANDO_ESTORNO') {
-          <button class="secondary" (click)="store.demoStatus(p.id, 'ESTORNADO')">
-            Simular estorno concluído
-          </button>
-        }
-      </div>
-    }
   } @else {
     <p class="empty">Pedido indisponível. Selecione o cliente correspondente e atualize a lista.</p>
   }

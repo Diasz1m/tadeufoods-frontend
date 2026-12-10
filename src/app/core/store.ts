@@ -1,5 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Api, errorMessage } from './api';
+import { ApiClient, errorMessage } from './services/api-client.service';
+import { CatalogService } from './services/catalog.service';
+import { CustomersService } from './services/customers.service';
+import { OrdersService } from './services/orders.service';
 import {
   Cliente,
   Endereco,
@@ -16,7 +19,10 @@ interface Attempt {
 }
 @Injectable({ providedIn: 'root' })
 export class Store {
-  readonly api = inject(Api);
+  readonly api = inject(ApiClient);
+  readonly catalog = inject(CatalogService);
+  readonly customers = inject(CustomersService);
+  readonly orders = inject(OrdersService);
   readonly live = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -28,63 +34,8 @@ export class Store {
   readonly pedidos = signal<Pedido[]>([]);
   readonly cart = signal<{ produtoId: number; quantidade: number }[]>([]);
   readonly pending = signal<Attempt | null>(this.restoreAttempt());
-  readonly restaurantes = signal<Restaurante[]>([
-    {
-      id: 1,
-      nome: 'Vila Smash',
-      categoria: 'Burgers',
-      bairro: 'Vila Mariana',
-      entrega: 5.9,
-      prazo: '25–35 min',
-      ativo: true,
-      cnpj: '',
-      endereco: 'Rua das Flores, 200',
-      telefone: '',
-      horario: 'Ter a dom · 18h às 23h',
-    },
-    {
-      id: 2,
-      nome: 'Cantina do Beco',
-      categoria: 'Pizzas',
-      bairro: 'Bela Vista',
-      entrega: 7.9,
-      prazo: '35–45 min',
-      ativo: false,
-      cnpj: '',
-      endereco: '',
-      telefone: '',
-      horario: '12h às 22h',
-    },
-  ]);
-  readonly produtos = signal<Produto[]>([
-    {
-      id: 7,
-      restauranteId: 1,
-      nome: 'Smash da Vila',
-      descricao: 'Pão, dois smash burgers, cheddar, picles e molho da casa.',
-      categoria: 'Smash burgers',
-      preco: 28.9,
-      disponivel: true,
-    },
-    {
-      id: 8,
-      restauranteId: 1,
-      nome: 'Duplo da Casa',
-      descricao: 'Dois burgers e cheddar cremoso.',
-      categoria: 'Smash burgers',
-      preco: 35.9,
-      disponivel: true,
-    },
-    {
-      id: 9,
-      restauranteId: 1,
-      nome: 'Batata crocante',
-      descricao: 'Porção individual, sequinha e crocante.',
-      categoria: 'Acompanhamentos',
-      preco: 12,
-      disponivel: true,
-    },
-  ]);
+  readonly restaurantes = signal<Restaurante[]>([]);
+  readonly produtos = signal<Produto[]>([]);
   readonly count = computed(() => this.cart().reduce((n, i) => n + i.quantidade, 0));
   readonly subtotal = computed(() =>
     this.cart().reduce(
@@ -128,18 +79,45 @@ export class Store {
   }
   async connect(username: string, password: string) {
     await this.api.connect(username, password);
-    const clients = await this.api.clientes();
-    this.cliente.set(null);
-    this.enderecos.set([]);
-    this.pedidos.set([]);
-    this.cart.set([]);
-    this.endereco.set(null);
-    this.clientes.set(clients);
-    this.live.set(true);
+    try {
+      const [clients, lojas] = await Promise.all([this.customers.clientes(), this.catalog.lojas()]);
+      const produtos = (await Promise.all(lojas.map((loja) => this.catalog.produtos(loja.id)))).flat();
+      this.cliente.set(null);
+      this.enderecos.set([]);
+      this.pedidos.set([]);
+      this.cart.set([]);
+      this.endereco.set(null);
+      this.clientes.set(clients);
+      this.restaurantes.set(lojas);
+      this.produtos.set(produtos);
+      this.live.set(true);
+    } catch (error) {
+      this.api.disconnect();
+      throw error;
+    }
   }
-  demo() {
+  async refreshCatalog() {
+    if (!this.live()) return;
+    const lojas = await this.catalog.lojas();
+    const produtos = (await Promise.all(lojas.map((loja) => this.catalog.produtos(loja.id)))).flat();
+    this.restaurantes.set(lojas);
+    this.produtos.set(produtos);
+  }
+  async saveLoja(data: Omit<Restaurante, 'id'>, id?: number) {
+    if (!this.live()) throw new Error('Conecte ao backend para salvar uma loja.');
+    const loja = await this.catalog.salvarLoja(data, id);
+    this.restaurantes.update((items) => [...items.filter((item) => item.id !== loja.id), loja]);
+  }
+  async saveProduto(lojaId: number, data: Omit<Produto, 'id' | 'lojaId'>, id?: number) {
+    if (!this.live()) throw new Error('Conecte ao backend para salvar um produto.');
+    const produto = await this.catalog.salvarProduto(lojaId, data, id);
+    this.produtos.update((items) => [...items.filter((item) => item.id !== produto.id), produto]);
+  }
+  disconnectBackend() {
     this.api.disconnect();
     this.live.set(false);
+    this.restaurantes.set([]);
+    this.produtos.set([]);
     this.cliente.set(null);
     this.clientes.set([]);
     this.enderecos.set([]);
@@ -150,8 +128,8 @@ export class Store {
   }
   async selectCliente(cliente: Cliente) {
     const [addresses, orders] = await Promise.all([
-      this.api.enderecos(cliente.id),
-      this.api.pedidos(cliente.id),
+      this.customers.enderecos(cliente.id),
+      this.orders.pedidos(cliente.id),
     ]);
     this.cliente.set(cliente);
     this.enderecos.set(addresses);
@@ -159,18 +137,16 @@ export class Store {
     this.pedidos.set(orders);
   }
   async saveCliente(data: Omit<Cliente, 'id'>) {
-    const cliente = this.live()
-      ? await this.api.salvarCliente(data, this.cliente()?.id)
-      : { ...data, id: 1 };
+    if (!this.live()) throw new Error('Conecte ao backend para salvar um cliente.');
+    const cliente = await this.customers.salvarCliente(data, this.cliente()?.id);
     this.cliente.set(cliente);
     this.clientes.update((list) => [...list.filter((c) => c.id !== cliente.id), cliente]);
   }
   async saveEndereco(data: EnderecoInput) {
+    if (!this.live()) throw new Error('Conecte ao backend para salvar um endereço.');
     const cliente = this.cliente();
     if (!cliente) throw new Error('Cadastre ou selecione um cliente primeiro.');
-    const endereco = this.live()
-      ? await this.api.salvarEndereco(cliente.id, data)
-      : { ...data, id: Date.now(), clienteId: cliente.id };
+    const endereco = await this.customers.salvarEndereco(cliente.id, data);
     this.enderecos.update((list) => [...list, endereco]);
     this.endereco.set(endereco.id);
   }
@@ -196,26 +172,11 @@ export class Store {
     );
   }
   async checkout(): Promise<Pedido> {
+    if (!this.live()) throw new Error('Conecte ao backend para criar um pedido.');
     const cliente = this.cliente();
     if (!cliente) throw new Error('Selecione um cliente.');
     if (!this.cart().length && !(this.live() && this.pending())) {
       throw new Error('Sua sacola está vazia.');
-    }
-    if (!this.live()) {
-      const itens = this.cart().map((i) => ({
-        ...i,
-        precoUnitario: this.produtos().find((p) => p.id === i.produtoId)?.preco ?? 0,
-      }));
-      const pedido: Pedido = {
-        id: crypto.randomUUID(),
-        clienteId: cliente.id,
-        status: 'AGUARDANDO_PAGAMENTO',
-        total: this.subtotal(),
-        itens,
-      };
-      this.pedidos.update((list) => [pedido, ...list]);
-      this.cart.set([]);
-      return pedido;
     }
     const attempt = this.pending() ?? {
       key: crypto.randomUUID(),
@@ -228,25 +189,20 @@ export class Store {
       );
     this.saveAttempt(attempt);
     // A lost response must retain the exact key and payload for subsequent submissions.
-    const pedido = await this.api.criarPedido(cliente.id, attempt.key, attempt.body);
+    const pedido = await this.orders.criarPedido(cliente.id, attempt.key, attempt.body);
     this.saveAttempt(null);
     this.pedidos.update((list) => [pedido, ...list.filter((p) => p.id !== pedido.id)]);
     this.cart.set([]);
     return pedido;
   }
   async refresh() {
-    if (this.live() && this.cliente()) this.pedidos.set(await this.api.pedidos(this.cliente()!.id));
+    if (this.live() && this.cliente()) this.pedidos.set(await this.orders.pedidos(this.cliente()!.id));
   }
   async refund(pedido: Pedido) {
+    if (!this.live()) throw new Error('Conecte ao backend para solicitar um estorno.');
     if (!['PAGO', 'ESTORNO_FALHOU'].includes(pedido.status))
       throw new Error('Este pedido não permite solicitar estorno.');
-    if (this.live()) {
-      await this.api.estornar(pedido.clienteId, pedido.id);
-      await this.refresh();
-    } else this.demoStatus(pedido.id, 'AGUARDANDO_ESTORNO');
-  }
-  demoStatus(id: string, status: Pedido['status']) {
-    if (!this.live())
-      this.pedidos.update((list) => list.map((p) => (p.id === id ? { ...p, status } : p)));
+    await this.orders.estornar(pedido.clienteId, pedido.id);
+    await this.refresh();
   }
 }

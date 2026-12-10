@@ -1,207 +1,64 @@
 @if (view() === 'home') {
   <div class="row">
-    <div>
-      <span class="eyebrow">Entregar em</span
-      ><strong>{{ store.selectedAddress()?.bairro || 'Escolha seu endereço' }}</strong>
-    </div>
+    <div><span class="eyebrow">Entregar em</span><strong>{{ store.selectedAddress()?.bairro || 'Escolha seu endereço' }}</strong></div>
     <a routerLink="/enderecos">Alterar</a>
   </div>
+  <label class="search"><span class="sr-only">Buscar lojas</span><input type="search" placeholder="Buscar lojas" [(ngModel)]="search" /></label>
+  <section class="hero"><h1>Bateu fome?</h1><p>Confira as lojas e produtos disponíveis.</p><a [routerLink]="store.restaurantes().length ? ['/restaurantes', store.restaurantes()[0].id] : '/'">Ver cardápio →</a></section>
   @if (store.live()) {
-    <section class="hero">
-      <h1>Vamos pedir?</h1>
-      <p>Gerencie seus clientes e acompanhe os pedidos.</p>
-      <a routerLink="/sacola">Montar pedido →</a>
-    </section>
-    <div class="notice">
-      A consulta pública do catálogo aguarda um contrato no backend. Para integrar Pedidos, adicione
-      os IDs de produtos existentes no seu Catálogo.
-    </div>
-    <a class="button" routerLink="/sacola">Novo pedido</a
-    ><a class="button secondary" routerLink="/pedidos">Meus pedidos</a>
+    <p class="notice">Catálogo conectado ao banco do Tadeu Foods.</p>
   } @else {
-    <label class="search"
-      ><span class="sr-only">Buscar restaurantes</span
-      ><input type="search" placeholder="Buscar restaurantes" [(ngModel)]="search"
-    /></label>
-    <section class="hero">
-      <h1>Bateu fome?</h1>
-      <p>Peça de restaurantes do bairro.</p>
-      <a routerLink="/restaurantes/1">Ver cardápio →</a>
-    </section>
-    <div class="chips">
-      @for (c of ['Todos', 'Burgers', 'Pizzas']; track c) {
-        <button [class.active]="category === c" (click)="category = c">{{ c }}</button>
-      }
-    </div>
-    <h2>Restaurantes por perto</h2>
-    @for (r of restaurants(); track r.id) {
-      @if (r.ativo) {
-        <a class="restaurant" [routerLink]="['/restaurantes', r.id]">
-          <img
-            src="/images/smash.png"
-            alt="Smash burger com cheddar do Vila Smash"
-            width="344"
-            height="142"
-          />
-          <div class="row">
-            <div>
-              <h3>{{ r.nome }}</h3>
-              <small>{{ r.categoria }} · {{ r.prazo }} · {{ r.entrega | currency: 'BRL' }}</small>
-            </div>
-            <span class="badge">4,8 ★</span>
-          </div>
-        </a>
-      } @else {
-        <div class="card row">
-          <div>
-            <strong>{{ r.nome }}</strong
-            ><small>{{ r.categoria }} · {{ r.bairro }}</small>
-          </div>
-          <span class="badge neutral">Fechado</span>
-        </div>
-      }
-    } @empty {
-      <div class="empty">Nenhum restaurante encontrado. Tente outra busca.</div>
+    <p class="notice">As lojas e os produtos aparecem após a conexão com o backend. <a routerLink="/conexao">Conectar agora</a>.</p>
+  }
+  <h2>Lojas</h2>
+  @for (r of restaurants(); track r.id) {
+    @if (r.ativo) {
+      <a class="restaurant" [routerLink]="['/restaurantes', r.id]"><img src="/images/smash.png" alt="Cardápio da loja {{ r.nome }}" width="344" height="142" /><div class="row"><div><h3>{{ r.nome }}</h3><small>{{ r.descricao || 'Conheça nosso cardápio' }}</small></div><span class="badge">Ativa</span></div></a>
+    } @else {
+      <div class="card row"><div><strong>{{ r.nome }}</strong><small>{{ r.descricao }}</small></div><span class="badge neutral">Pausada</span></div>
     }
+  } @empty {
+    <div class="empty">{{ store.live() ? 'Nenhuma loja encontrada no banco.' : 'Conecte ao backend para carregar as lojas do banco.' }}</div>
   }
 }
 @if (view() === 'menu') {
   <a routerLink="/">‹ Voltar</a>
   @if (restaurant(); as r) {
-    <img
-      class="food menu-image"
-      src="/images/smash.png"
-      alt="Hambúrguer artesanal do cardápio"
-      width="344"
-      height="161"
-    />
-    <h1>{{ r.nome }}</h1>
-    <p>{{ r.categoria }} · {{ r.bairro }}</p>
-    <div class="chips">
-      <span class="badge">4,8 ★</span><span class="badge neutral">{{ r.prazo }}</span
-      ><span class="badge neutral">Entrega {{ r.entrega | currency: 'BRL' }}</span>
-    </div>
+    <img class="food menu-image" src="/images/smash.png" alt="Cardápio de {{ r.nome }}" width="344" height="161" />
+    <h1>{{ r.nome }}</h1><p>{{ r.descricao }}</p>
+    @if (r.telefone) { <span class="badge neutral">{{ r.telefone }}</span> }
     <h2>Cardápio</h2>
     @for (p of products(); track p.id) {
-      <a class="card row" [routerLink]="['/produtos', p.id]"
-        ><div>
-          <strong>{{ p.nome }}</strong
-          ><small>{{ p.descricao }}</small>
-        </div>
-        <b>{{ p.preco | currency: 'BRL' }}</b></a
-      >
+      <a class="card row" [routerLink]="['/produtos', p.id]"><div><strong>{{ p.nome }}</strong><small>{{ p.descricao }}</small><small>{{ p.estoqueDisponivel }} em estoque</small></div><b>{{ p.preco | currency: 'BRL' }}</b></a>
     } @empty {
       <p class="empty">O cardápio está sendo preparado.</p>
     }
   } @else {
-    <p class="empty">Restaurante não encontrado.</p>
+    <p class="empty">Loja não encontrada.</p>
   }
 }
 @if (view() === 'product') {
   @if (product(); as p) {
-    <a [routerLink]="['/restaurantes', p.restauranteId]">‹ Cardápio</a>
-    <img
-      class="food product-image"
-      src="/images/smash.png"
-      alt="Smash burger com cheddar"
-      width="344"
-      height="226"
-    />
-    <h1>{{ p.nome }}</h1>
-    <p>{{ p.descricao }}</p>
+    <a [routerLink]="['/restaurantes', p.lojaId]">‹ Cardápio</a>
+    <img class="food product-image" src="/images/smash.png" alt="{{ p.nome }}" width="344" height="226" />
+    <h1>{{ p.nome }}</h1><p>{{ p.descricao }}</p>
     <strong class="price">{{ p.preco | currency: 'BRL' }}</strong>
-    <div class="row">
-      <label for="quantity">Quantidade</label
-      ><input
-        id="quantity"
-        class="quantity"
-        type="number"
-        min="1"
-        max="99"
-        [(ngModel)]="quantity"
-      />
-    </div>
-    <button
-      class="primary bottom"
-      [disabled]="
-        !p.disponivel || store.live() || quantity < 1 || quantity > 99 || quantity % 1 !== 0
-      "
-      (click)="add()"
-    >
-      {{ p.disponivel ? 'Adicionar à sacola' : 'Indisponível' }} ·
-      {{ p.preco * quantity | currency: 'BRL' }}
-    </button>
+    <p>{{ p.estoqueDisponivel }} em estoque</p>
+    <div class="row"><label for="quantity">Quantidade</label><input id="quantity" class="quantity" type="number" min="1" [max]="p.estoqueDisponivel" [(ngModel)]="quantity" /></div>
+    <button class="primary bottom" [disabled]="!p.ativo || p.estoqueDisponivel < 1 || quantity < 1 || quantity > 99 || quantity % 1 !== 0 || quantity > p.estoqueDisponivel" (click)="add()">{{ p.ativo && p.estoqueDisponivel > 0 ? 'Adicionar à sacola' : 'Indisponível' }} · {{ p.preco * quantity | currency: 'BRL' }}</button>
   } @else {
-    <p class="empty">Produto não encontrado.</p>
-    <a routerLink="/">Voltar ao início</a>
+    <p class="empty">Produto não encontrado.</p><a routerLink="/">Voltar ao início</a>
   }
 }
 @if (view() === 'cart') {
-  <a routerLink="/">‹ Continuar comprando</a>
-  <h1>Sua sacola</h1>
-  <p>{{ store.live() ? 'Produtos do seu Catálogo' : 'Pedido do Vila Smash' }}</p>
-  @if (store.live()) {
-    <form class="card" (ngSubmit)="addId()">
-      <label
-        >ID do produto<input
-          type="number"
-          min="1"
-          required
-          name="productId"
-          [(ngModel)]="productId" /></label
-      ><button class="secondary" [disabled]="productId < 1">Adicionar produto</button>
-    </form>
-  }
+  <a routerLink="/">‹ Continuar comprando</a><h1>Sua sacola</h1>
+  <p>Produtos do catálogo conectado</p>
   @for (item of store.cart(); track item.produtoId) {
-    <div class="card">
-      <div class="row">
-        <strong>{{ productName(item.produtoId) }}</strong
-        ><button
-          class="text danger-text"
-          (click)="store.quantity(item.produtoId, 0)"
-          [attr.aria-label]="'Remover ' + productName(item.produtoId)"
-        >
-          Remover
-        </button>
-      </div>
-      <div class="row">
-        <span>Quantidade</span>
-        <div class="stepper">
-          <button
-            [attr.aria-label]="'Diminuir ' + productName(item.produtoId)"
-            (click)="store.quantity(item.produtoId, item.quantidade - 1)"
-          >
-            −</button
-          ><span>{{ item.quantidade }}</span
-          ><button
-            [attr.aria-label]="'Aumentar ' + productName(item.produtoId)"
-            (click)="store.quantity(item.produtoId, item.quantidade + 1)"
-          >
-            +
-          </button>
-        </div>
-      </div>
-    </div>
+    <div class="card"><div class="row"><strong>{{ productName(item.produtoId) }}</strong><button class="text danger-text" (click)="store.quantity(item.produtoId, 0)" [attr.aria-label]="'Remover ' + productName(item.produtoId)">Remover</button></div><div class="row"><span>Quantidade</span><div class="stepper"><button [attr.aria-label]="'Diminuir ' + productName(item.produtoId)" (click)="store.quantity(item.produtoId, item.quantidade - 1)">−</button><span>{{ item.quantidade }}</span><button [attr.aria-label]="'Aumentar ' + productName(item.produtoId)" (click)="store.quantity(item.produtoId, item.quantidade + 1)">+</button></div></div></div>
   } @empty {
     <p class="empty">Sua sacola está vazia. Escolha algo gostoso para começar.</p>
   }
-  @if (!store.live()) {
-    <div class="card row">
-      <strong>Subtotal dos produtos</strong
-      ><b class="price">{{ store.subtotal() | currency: 'BRL' }}</b>
-    </div>
-  }
-  @if (store.live()) {
-    <p class="notice">
-      O backend confirma os preços e o estoque ao criar o pedido. O contrato atual calcula o total
-      dos produtos.
-    </p>
-  }
-  <button
-    class="primary bottom"
-    [disabled]="!store.cart().length && !store.pending()"
-    (click)="proceed()"
-  >
-    Continuar
-  </button>
+  <div class="card row"><strong>Subtotal dos produtos</strong><b class="price">{{ store.subtotal() | currency: 'BRL' }}</b></div>
+  @if (store.live()) { <p class="notice">Preço e estoque serão confirmados pelo backend ao criar o pedido.</p> }
+  <button class="primary bottom" [disabled]="!store.cart().length && !store.pending()" (click)="proceed()">Continuar</button>
 }

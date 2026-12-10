@@ -1,228 +1,49 @@
 <div class="admin-layout">
-  <aside>
-    <a class="brand" routerLink="/">tadeu foods.</a><small>PAINEL DO RESTAURANTE</small>
-    <nav>
-      @for (t of ['Pedidos', 'Restaurantes', 'Cardápio']; track t) {
-        <button [class.active]="tab === t" (click)="tab = t; restaurant = null; product = null">
-          {{ t }}
-        </button>
-      }
-    </nav>
-    <a routerLink="/">Voltar ao app</a>
-  </aside>
+  <aside><a class="brand" routerLink="/">tadeu foods.</a><small>PAINEL DE OPERAÇÃO</small><nav>@for (t of ['Pedidos', 'Lojas', 'Produtos']; track t) {<button [class.active]="tab === t" (click)="tab = t; restaurant = null; product = null">{{ t }}</button>}</nav><a routerLink="/">Voltar ao app</a></aside>
   <section class="admin-content">
-    <span class="eyebrow">Operação</span>
-    <h1>{{ tab }}</h1>
-    @if (store.live()) {
-      <p class="notice">
-        O backend disponibiliza pedidos por cliente. Cadastro de restaurantes e gestão de cardápio
-        aguardam os respectivos serviços.
-      </p>
-    } @else {
-      <p>Gerencie a operação das lojas da demonstração.</p>
-    }
+    <span class="eyebrow">Operação</span><h1>{{ tab }}</h1>
+    @if (!store.live()) { <p class="notice">O painel só consulta e altera dados reais. <a routerLink="/conexao">Conecte ao backend</a> para continuar.</p> }
+    @if (store.error()) { <p class="notice" role="alert">{{ store.error() }}</p> }
+    @if (store.live()) { <button class="secondary" (click)="store.run(() => store.refreshCatalog())">Atualizar catálogo do banco</button> }
     @if (tab === 'Pedidos') {
-      <div class="metrics">
-        <div class="card">
-          <span class="eyebrow">Pedidos</span><b>{{ store.pedidos().length }}</b
-          ><small>{{ store.cliente()?.nome || 'Nenhum cliente selecionado' }}</small>
-        </div>
-        <div class="card">
-          <span class="eyebrow">Restaurantes de exemplo</span
-          ><b>{{ store.restaurantes().length }}</b
-          ><small>Base de demonstração</small>
-        </div>
-      </div>
+      <div class="metrics"><div class="card"><span class="eyebrow">Pedidos</span><b>{{ store.pedidos().length }}</b><small>{{ store.cliente()?.nome || 'Nenhum cliente selecionado' }}</small></div><div class="card"><span class="eyebrow">Lojas</span><b>{{ store.restaurantes().length }}</b><small>{{ store.produtos().length }} produtos no catálogo</small></div></div>
       <a routerLink="/conta">Selecionar cliente</a>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Pedido</th>
-              <th>Total</th>
-              <th>Pagamento</th>
-              <th>Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (p of store.pedidos(); track p.id) {
-              <tr>
-                <td>{{ p.id.slice(0, 8) }}</td>
-                <td>{{ p.total | currency: 'BRL' }}</td>
-                <td>
-                  <span class="badge">{{ statuses[p.status] }}</span>
-                </td>
-                <td><a [routerLink]="['/pedidos', p.id]">Ver pedido</a></td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4">Nenhum pedido para exibir.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <div class="table-scroll"><table><thead><tr><th>Pedido</th><th>Total</th><th>Pagamento</th><th>Ação</th></tr></thead><tbody>
+        @for (p of store.pedidos(); track p.id) { <tr><td>{{ p.id.slice(0, 8) }}</td><td>{{ p.total | currency: 'BRL' }}</td><td><span class="badge">{{ statuses[p.status] }}</span></td><td><a [routerLink]="['/pedidos', p.id]">Ver pedido</a></td></tr> }
+        @empty { <tr><td colspan="4">Nenhum pedido para exibir.</td></tr> }
+      </tbody></table></div>
     }
-    @if (tab === 'Restaurantes' && !store.live()) {
+    @if (tab === 'Lojas') {
       @if (restaurant; as r) {
-        <form #restaurantForm="ngForm" (ngSubmit)="saveRestaurant()">
-          <div class="card">
-            <h2>Cadastro de restaurante</h2>
-            <div class="form-row">
-              <label
-                >Nome fantasia<input
-                  name="nome"
-                  required
-                  maxlength="150"
-                  [(ngModel)]="r.nome" /></label
-              ><label>CNPJ<input name="cnpj" [(ngModel)]="r.cnpj" /></label>
-            </div>
-            <div class="form-row">
-              <label
-                >Categoria<select name="categoria" [(ngModel)]="r.categoria">
-                  <option>Burgers</option>
-                  <option>Pizzas</option>
-                </select></label
-              ><label>Bairro<input name="bairro" required [(ngModel)]="r.bairro" /></label>
-            </div>
-            <label>Endereço<input name="endereco" required [(ngModel)]="r.endereco" /></label>
-            <div class="form-row">
-              <label>Telefone<input type="tel" name="telefone" [(ngModel)]="r.telefone" /></label
-              ><label>Horário<input name="horario" [(ngModel)]="r.horario" /></label>
-            </div>
-            <div class="form-row">
-              <label
-                >Taxa de entrega<input
-                  type="number"
-                  name="entrega"
-                  min="0"
-                  step="0.01"
-                  required
-                  [(ngModel)]="r.entrega" /></label
-              ><label
-                >Prazo<input name="prazo" placeholder="25–35 min" [(ngModel)]="r.prazo"
-              /></label>
-            </div>
-            <label class="check"
-              ><input type="checkbox" name="ativo" [(ngModel)]="r.ativo" />Loja ativa</label
-            >
-          </div>
-          <div class="actions">
-            <button class="primary" [disabled]="restaurantForm.invalid">Salvar cadastro</button
-            ><button type="button" class="secondary" (click)="restaurant = null">Cancelar</button>
-          </div>
-        </form>
+        <form #restaurantForm="ngForm" (ngSubmit)="saveRestaurant()"><div class="card"><h2>{{ r.id ? 'Editar loja' : 'Cadastrar loja' }}</h2>
+          <label>Nome<input name="nome" required maxlength="150" [(ngModel)]="r.nome" /></label>
+          <label>Descrição<textarea name="descricao" maxlength="500" [(ngModel)]="r.descricao"></textarea></label>
+          <label>Telefone<input type="tel" name="telefone" maxlength="30" [(ngModel)]="r.telefone" /></label>
+          <label class="check"><input type="checkbox" name="ativo" [(ngModel)]="r.ativo" />Loja ativa</label>
+        </div><div class="actions"><button class="primary" [disabled]="restaurantForm.invalid || store.busy() || !store.live()">Salvar loja</button><button type="button" class="secondary" (click)="restaurant = null">Cancelar</button></div></form>
       } @else {
-        <button class="primary" (click)="editRestaurant()">+ Novo restaurante</button>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Restaurante</th>
-                <th>Bairro</th>
-                <th>Horário</th>
-                <th>Status</th>
-                <th>Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of store.restaurantes(); track r.id) {
-                <tr>
-                  <td>
-                    <strong>{{ r.nome }}</strong>
-                  </td>
-                  <td>{{ r.bairro }}</td>
-                  <td>{{ r.horario }}</td>
-                  <td>
-                    <span class="badge" [class.success]="r.ativo">{{
-                      r.ativo ? 'Ativo' : 'Pausado'
-                    }}</span>
-                  </td>
-                  <td><button class="text" (click)="editRestaurant(r)">Editar</button></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <button class="primary" [disabled]="!store.live()" (click)="editRestaurant()">+ Nova loja</button>
+        <div class="table-scroll"><table><thead><tr><th>Loja</th><th>Descrição</th><th>Telefone</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+          @for (r of store.restaurantes(); track r.id) { <tr><td><strong>{{ r.nome }}</strong></td><td>{{ r.descricao }}</td><td>{{ r.telefone }}</td><td><span class="badge" [class.success]="r.ativo">{{ r.ativo ? 'Ativa' : 'Pausada' }}</span></td><td><button class="text" (click)="editRestaurant(r)">Editar</button></td></tr> }
+          @empty { <tr><td colspan="5">Nenhuma loja cadastrada.</td></tr> }
+        </tbody></table></div>
       }
     }
-    @if (tab === 'Cardápio' && !store.live()) {
+    @if (tab === 'Produtos') {
       @if (product; as p) {
-        <form #productForm="ngForm" (ngSubmit)="saveProduct()">
-          <div class="card">
-            <h2>Cadastro de produto</h2>
-            <label
-              >Restaurante<select name="restaurante" required [(ngModel)]="p.restauranteId">
-                @for (r of store.restaurantes(); track r.id) {
-                  <option [ngValue]="r.id">{{ r.nome }}</option>
-                }
-              </select></label
-            >
-            <div class="form-row">
-              <label
-                >Nome do produto<input
-                  name="nome"
-                  required
-                  maxlength="150"
-                  [(ngModel)]="p.nome" /></label
-              ><label
-                >Preço<input
-                  type="number"
-                  name="preco"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  [(ngModel)]="p.preco"
-              /></label>
-            </div>
-            <label
-              >Descrição<textarea
-                name="descricao"
-                required
-                [(ngModel)]="p.descricao"
-              ></textarea></label
-            ><label>Categoria<input name="categoria" required [(ngModel)]="p.categoria" /></label
-            ><label class="check"
-              ><input
-                type="checkbox"
-                name="disponivel"
-                [(ngModel)]="p.disponivel"
-              />Disponível</label
-            >
-          </div>
-          <div class="actions">
-            <button class="primary" [disabled]="productForm.invalid">Salvar produto</button
-            ><button type="button" class="secondary" (click)="product = null">Cancelar</button>
-          </div>
-        </form>
+        <form #productForm="ngForm" (ngSubmit)="saveProduct()"><div class="card"><h2>{{ p.id ? 'Editar produto' : 'Cadastrar produto' }}</h2>
+          <label>Loja<select name="loja" required [(ngModel)]="p.lojaId" [disabled]="!!p.id">@for (r of store.restaurantes(); track r.id) { <option [ngValue]="r.id">{{ r.nome }}</option> }</select></label>
+          <div class="form-row"><label>Nome<input name="nome" required maxlength="150" [(ngModel)]="p.nome" /></label><label>Preço<input type="number" name="preco" min="0.01" step="0.01" required [(ngModel)]="p.preco" /></label></div>
+          <label>Descrição<textarea name="descricao" maxlength="500" [(ngModel)]="p.descricao"></textarea></label>
+          <label>Estoque disponível<input type="number" name="estoqueDisponivel" min="0" step="1" required [(ngModel)]="p.estoqueDisponivel" /></label>
+          <label class="check"><input type="checkbox" name="ativo" [(ngModel)]="p.ativo" />Produto ativo</label>
+        </div><div class="actions"><button class="primary" [disabled]="productForm.invalid || store.busy() || !store.live() || !store.restaurantes().length">Salvar produto</button><button type="button" class="secondary" (click)="product = null">Cancelar</button></div></form>
       } @else {
-        <button class="primary" (click)="editProduct()">+ Novo produto</button>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Produto</th>
-                <th>Categoria</th>
-                <th>Preço</th>
-                <th>Disponibilidade</th>
-                <th>Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (p of store.produtos(); track p.id) {
-                <tr>
-                  <td>{{ p.nome }}</td>
-                  <td>{{ p.categoria }}</td>
-                  <td>{{ p.preco | currency: 'BRL' }}</td>
-                  <td>
-                    <span class="badge">{{ p.disponivel ? 'Disponível' : 'Indisponível' }}</span>
-                  </td>
-                  <td><button class="text" (click)="editProduct(p)">Editar</button></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <button class="primary" [disabled]="!store.live() || !store.restaurantes().length" (click)="editProduct()">+ Novo produto</button>
+        <div class="table-scroll"><table><thead><tr><th>Produto</th><th>Loja</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+          @for (p of store.produtos(); track p.id) { <tr><td>{{ p.nome }}</td><td>{{ lojaNome(p.lojaId) }}</td><td>{{ p.preco | currency: 'BRL' }}</td><td>{{ p.estoqueDisponivel }}</td><td><span class="badge" [class.success]="p.ativo && p.estoqueDisponivel > 0">{{ p.ativo && p.estoqueDisponivel > 0 ? 'Disponível' : 'Indisponível' }}</span></td><td><button class="text" (click)="editProduct(p)">Editar</button></td></tr> }
+          @empty { <tr><td colspan="6">Nenhum produto cadastrado.</td></tr> }
+        </tbody></table></div>
       }
     }
   </section>
